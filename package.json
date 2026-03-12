@@ -1,0 +1,17 @@
+{
+  "name": "otogedojo",
+  "private": true,
+  "scripts": {
+    "dev:frontend": "pnpm --filter @otogedojo/frontend dev",
+    "dev:backend": "pnpm --filter @otogedojo/backend start:dev",
+    "build:frontend": "pnpm --filter @otogedojo/frontend build",
+    "build:backend": "pnpm --filter @otogedojo/backend build",
+    "dev": "pnpm run \"/^dev:/\"",
+    "build": "pnpm run \"/^build:/\"",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["bcrypt"]
+  }
+}

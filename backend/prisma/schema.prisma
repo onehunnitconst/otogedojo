@@ -1,0 +1,160 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Game & Music Data ───────────────────────────────────────
+
+model Game {
+  code String @id @db.VarChar(16) // "maimai", "sdvx", etc.
+  name String @db.VarChar(64)
+
+  songs Song[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("games")
+}
+
+model Song {
+  id         String @id @default(uuid()) @db.Uuid
+  gameCode   String @map("game_code") @db.VarChar(16)
+  title      String @db.VarChar(256)
+  artist     String @db.VarChar(256)
+  metadata   Json   @default("{}") // game-specific extra data (genre, version, jacket URL, etc.)
+
+  game   Game    @relation(fields: [gameCode], references: [code])
+  charts Chart[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([gameCode])
+  @@map("songs")
+}
+
+model Chart {
+  id         String @id @default(uuid()) @db.Uuid
+  songId     String @map("song_id") @db.Uuid
+  difficulty String @db.VarChar(32) // "BASIC", "ADVANCED", "EXPERT", "MASTER", "Re:MASTER", "EXH", etc.
+  level      String @db.VarChar(16) // "13+", "18", etc. (string for flexibility)
+
+  song                   Song                   @relation(fields: [songId], references: [id])
+  challengeTemplateItems ChallengeTemplateItem[]
+  userChallengeItems     UserChallengeItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([songId, difficulty])
+  @@map("charts")
+}
+
+// ─── User ────────────────────────────────────────────────────
+
+model User {
+  id           String @id @default(uuid()) @db.Uuid
+  email        String @unique @db.VarChar(320)
+  passwordHash String @map("password_hash")
+  nickname     String @db.VarChar(32)
+
+  challengeTemplates ChallengeTemplate[]
+  userChallenges     UserChallenge[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+// ─── Challenge Template (public, shareable) ──────────────────
+
+model ChallengeTemplate {
+  id          String  @id @default(uuid()) @db.Uuid
+  authorId    String  @map("author_id") @db.Uuid
+  title       String  @db.VarChar(128)
+  description String? @db.VarChar(1024)
+
+  author         User                    @relation(fields: [authorId], references: [id])
+  items          ChallengeTemplateItem[]
+  userChallenges UserChallenge[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([authorId])
+  @@map("challenge_templates")
+}
+
+model ChallengeTemplateItem {
+  id         String   @id @default(uuid()) @db.Uuid
+  templateId String   @map("template_id") @db.Uuid
+  chartId    String   @map("chart_id") @db.Uuid
+  goalType   GoalType @map("goal_type")
+  goalValue  String   @map("goal_value") @db.VarChar(64) // "SSS+", "ALL PERFECT", "1000000", etc.
+  sortOrder  Int      @default(0) @map("sort_order")
+
+  template ChallengeTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  chart    Chart              @relation(fields: [chartId], references: [id])
+
+  @@index([templateId])
+  @@map("challenge_template_items")
+}
+
+// ─── User Challenge (personal, with progress) ────────────────
+
+model UserChallenge {
+  id         String  @id @default(uuid()) @db.Uuid
+  userId     String  @map("user_id") @db.Uuid
+  templateId String? @map("template_id") @db.Uuid // null if user-created from scratch
+  title      String  @db.VarChar(128)
+
+  user     User               @relation(fields: [userId], references: [id])
+  template ChallengeTemplate? @relation(fields: [templateId], references: [id])
+  items    UserChallengeItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("user_challenges")
+}
+
+model UserChallengeItem {
+  id          String            @id @default(uuid()) @db.Uuid
+  challengeId String            @map("challenge_id") @db.Uuid
+  chartId     String            @map("chart_id") @db.Uuid
+  goalType    GoalType          @map("goal_type")
+  goalValue   String            @map("goal_value") @db.VarChar(64)
+  status      ChallengeStatus   @default(IN_PROGRESS)
+  sortOrder   Int               @default(0) @map("sort_order")
+
+  challenge UserChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  chart     Chart         @relation(fields: [chartId], references: [id])
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  completedAt DateTime? @map("completed_at")
+
+  @@index([challengeId])
+  @@map("user_challenge_items")
+}
+
+// ─── Enums ───────────────────────────────────────────────────
+
+enum GoalType {
+  SCORE
+  RANK
+  LAMP
+  COMBO
+}
+
+enum ChallengeStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}

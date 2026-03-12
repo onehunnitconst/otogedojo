@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cd C:/Users/baeksangsu/Workspace/personal/otogedojo/backend && node -e \"const { PrismaClient } = require\\('@prisma/client'\\); console.log\\(typeof PrismaClient\\);\" 2>&1)"
+    ]
+  }
+}
